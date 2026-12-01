@@ -7,12 +7,12 @@ const $ = (s, root=document) => root.querySelector(s);
 const screen=$('#screen'), overlay=$('#overlay'), phone=$('#phone');
 const fixedScreen=document.documentElement.dataset.screen;
 const startScreen=fixedScreen ?? 'home';
-const initialPromos=document.documentElement.hasAttribute('data-promos-open')?'expanded':'standard';
+const openBrand=document.documentElement.hasAttribute('data-promos-open');
 const inlineCatalog=document.documentElement.dataset.layout==='inline-promos';
 const stories=fixedScreen
   ? (await import('./research-stories.js?v=2')).researchStories(DATA.promos)
   : DATA.promos;
-const state={screen:startScreen,cartOrigin:'catalog',modal:null,mode:'delivery',cart:{},time:null,category:'Хиты',query:'',search:false,promos:initialPromos,totalExpanded:false,order:null,promoIndex:0};
+const state={screen:startScreen,cartOrigin:'catalog',modal:null,mode:'delivery',cart:{},time:null,category:'Хиты',query:'',search:false,promos:openBrand?'expanded':'standard',totalExpanded:false,order:null,promoIndex:0};
 const favourites=new Set(Object.values(DATA.products).filter(p=>p.favourite).map(p=>p.id));
 // Status icons are needed on the first animated frame, before a cold request could finish.
 for(const [name,src] of Object.entries(DATA.icons))if(name.startsWith('status-')){const preload=new Image();preload.src=src;}
@@ -49,7 +49,7 @@ function cartButton(){
   return btn('cart','Открыть корзину',contents,'catalog-cart');
 }
 function brandCard([name,caption,file,cls]){
-  const opensCatalog=cls==='tanuki'&&!fixedScreen;
+  const opensCatalog=cls==='tanuki'&&canVisit('catalog');
   const tag=opensCatalog?'button':'div';
   return `<${tag} ${opensCatalog?'type="button" data-action="brand" aria-label="Открыть Тануки"':''} class="brand ${cls}" id="brand-${cls}">${img(homeAsset(file),'brand-logo',name)}${img('assets/compact/'+({tanuki:state.order?'ed218.svg':'175fd.svg',pizza:state.order?'bb6ac.svg':'64918.svg',ersh:state.order?'23f79.svg':'2333f.svg',kaspiy:'84107.svg'})[cls],'compact-logo')}<span>${state.promos==='expanded'?({tanuki:'Суши и роллы',pizza:'Пицца',ersh:'Мясо и гриль',kaspiy:'Море рыбы'})[cls]:caption}</span>${cls==='ersh'?'<small class="pickup-badge">С собой</small>':''}</${tag}>`;
 }
@@ -64,11 +64,30 @@ function quantityControl(p,kind='card'){const n=state.cart[p.id]||0;
   }
   return n?`<div class="quantity ${kind}">${btn('quantity',`Убрать ${p.title}`,icon(n===1&&kind==='card'?'delete':'minus'),'quantity-minus',`data-id="${p.id}" data-delta="-1"`)}<span aria-label="Количество ${esc(p.title)}">${n}</span>${btn('quantity',`Добавить ${p.title}`,icon('add'),'quantity-plus',`data-id="${p.id}" data-delta="1"`)}</div>`:btn('quantity',`Добавить ${p.title}`,`${money(unitPrice(p,state.mode))}${icon('add')}`,'add-price',`data-id="${p.id}" data-delta="1"`);}
 function productCard(p,slot){return `<article class="product-card ${(state.cart[p.id]||0)?'has-quantity':''}" data-product="${p.id}" data-key="${p.id}:${slot}"><div class="product-photo">${img(p.image,'product-image',p.title)}${p.hit?'<b class="hit">Хит</b>':''}</div><div class="product-content"><div class="product-name"><span>${esc(p.title)}</span>${btn('favourite',`Избранное: ${p.title}`,icon(favourites.has(p.id)?'favouriteOn':'favouriteOff'),'favourite',`data-id="${p.id}" aria-pressed="${favourites.has(p.id)}"`)}</div>${p.rating?`<div class="rating"><b>${String(p.rating).replace('.',',')}</b><div class="stars">${p.stars.map(s=>img(s)).join('')}</div><span>${p.reviews}</span></div>`:'<div class="rating"></div>'}</div>${quantityControl(p)}</article>`;}
+// Extra menu terms for the two ingredient-based suggestions in the search bar.
+const searchTags={
+  'philadelphia-roll':'с лососем',
+  'prime-roll':'с лососем',
+  'avocado-maki':'вегетарианское',
+  'miso-soup':'вегетарианское'
+};
+function searchWords(text){
+  const words=text.toLocaleLowerCase('ru').replaceAll('ё','е').match(/[\p{L}\p{N}]+/gu)||[];
+  return words.map(word=>['лосось','лососем'].includes(word)?'лосос':word);
+}
+function matchesSearch(product,words){
+  const terms=searchWords([product.title,...product.categories,searchTags[product.id]].join(' '));
+  return words.length>0&&words.every(word=>terms.some(term=>term.startsWith(word)));
+}
 function filteredIds(){
   const query=state.search?state.query.toLocaleLowerCase('ru').trim():'';
+  const words=openBrand?searchWords(query):[];
   return DATA.slots.filter(id=>{
     const product=DATA.products[id];
-    if(query&&!product.title.toLocaleLowerCase('ru').includes(query))return false;
+    if(query){
+      const matches=openBrand?matchesSearch(product,words):product.title.toLocaleLowerCase('ru').includes(query);
+      if(!matches)return false;
+    }
     if(state.category==='Хиты')return true;
     if(state.category==='Избранное')return favourites.has(id);
     return product.categories.includes(state.category);
@@ -86,6 +105,7 @@ function grid(){
   return cards.join('')||'<p class="empty-search">Ничего не нашлось</p>';
 }
 function catalogBackButton(){
+  if(openBrand)return btn('home','На главную',icon(state.search?'searchBack':'back'),'nav-left');
   const action=state.search?'search-close':state.promos==='expanded'?'promotion-standard':'home';
   if(fixedScreen&&action==='home')return inlineCatalog?`<span class="nav-left" aria-hidden="true">${icon('back')}</span>`:'';
   return btn(action,'Назад',icon(state.search?'searchBack':'back'),'nav-left');
@@ -99,13 +119,14 @@ function catalogFooter(){
     'brand-cart-button','data-pw-target="brand-cart"')}</footer>`;
 }
 function catalog(){
+  const gridScroll=openBrand&&state.search?'catalog-search':'catalogue';
   const title=inlineCatalog
     ? `<h1>${ci('logo-tanuki')}Тануки</h1>`
     : cartButton()||icon('logo','center-logo');
   const header=`<header class="navbar">${catalogBackButton()}${state.search?`<div class="search-field">${icon('searchLogo')}<input id="search" type="search" inputmode="search" enterkeyhint="search" placeholder="" value="${esc(state.query)}" aria-label="Поиск по меню" autocomplete="off">${btn('search-close','Закрыть поиск',icon('closeSearch'),'search-clear')}</div>`:title}<div class="nav-right">${state.search?'':'<span class="icon-button">'+icon('message')+'</span>'+btn('search-open','Поиск',icon('search'),'icon-button')}</div></header><div class="suggestions ${state.search?'shown':''}">${DATA.suggestions.map(s=>btn('suggestion',s,s,'suggestion',`data-query="${esc(s)}"`)).join('')}</div>`;
   const content=inlineCatalog
     ? `<section class="catalog-surface"><div class="catalog-feed" data-scroll="${state.search?'catalog-search':'catalogue'}">${state.search?'':storyStrip()}${catalogCategories()}<div class="product-grid">${grid()}</div></div></section>${catalogFooter()}`
-    : `<section class="catalog-surface">${catalogCategories()}<div class="product-grid" data-scroll="catalogue">${grid()}</div></section>${promotionPanel()}`;
+    : `<section class="catalog-surface">${catalogCategories()}<div class="product-grid" data-scroll="${gridScroll}">${grid()}</div></section>${openBrand&&state.search?'':promotionPanel()}`;
   return `<div class="page catalog-page ${state.search?'searching':''}">${statusBar()}${header}${content}</div>`;
 }
 function cartRows(){return Object.entries(state.cart).map(([id,n])=>{const p=DATA.products[id];return `<article class="cart-row" data-product="${id}">${img(p.image,'cart-photo',p.title)}<div class="cart-product"><span>${esc(p.title)}</span><div class="cart-price">${priceMarkup(p)}</div></div>${quantityControl(p,'cart')}</article>`;}).join('');}
@@ -164,7 +185,7 @@ function render({onlyOverlay=false}={}){
     if(pageChanged){screen.innerHTML=pageHtml();restoreScroll(screen);}
     else patch(screen,pageHtml());
     if(searchChanged&&!pageChanged){
-      if(inlineCatalog)restoreScroll(screen);
+      if(inlineCatalog||openBrand)restoreScroll(screen);
       const field=$('.search-field',screen);
       if(field)animateFinite(field,[{opacity:0,transform:'translateX(12px)'},{opacity:1,transform:'translateX(0)'}],{duration:320});
     }
@@ -221,24 +242,48 @@ function animateStatusPose(pose,duration,status){
   const marker=$('.progress-marker',pose.header),current=$('img',marker);
   if(marker&&pose.icon){const old=pose.icon.old;old.classList.add('status-outgoing');old.setAttribute('aria-hidden','true');Object.assign(old.style,{position:'absolute',left:'50%',top:'50%',transform:'translate(-50%,-50%)',width:`${pose.icon.width}px`,height:`${pose.icon.height}px`,pointerEvents:'none'});marker.append(old);animateFinite(old,[{opacity:1},{opacity:0}],{duration},()=>old.remove());animateFinite(current,[{opacity:0},{opacity:1}],{duration});}
 }
-function view(){return {screen:state.screen,cartOrigin:state.cartOrigin,modal:state.modal,search:state.search,promoIndex:state.promoIndex,orderId:state.order?.number};}
-function route(values,replace=false){Object.assign(state,values);history[replace?'replaceState':'pushState'](view(),'');render();}
+function canVisit(screenName){
+  return !fixedScreen||screenName===fixedScreen||(openBrand&&screenName==='home');
+}
+// Snapshot a history entry when leaving it, including edits made before browser Back.
+const brandViews=new Map();
+let entryId=openBrand?crypto.randomUUID():null;
+function rememberBrandView(){
+  if(openBrand)brandViews.set(entryId,view());
+}
+function view(){
+  const {screen,cartOrigin,modal,search,promoIndex,category,query,promos}=state;
+  return {screen,cartOrigin,modal,search,promoIndex,orderId:state.order?.number,...(openBrand?{entryId,category,query,promos}:{})};
+}
+function route(values,replace=false){
+  if(openBrand&&!replace){
+    rememberBrandView();
+    entryId=crypto.randomUUID();
+  }
+  Object.assign(state,values);
+  history[replace?'replaceState':'pushState'](view(),'');
+  render();
+}
 history.replaceState(view(),'');
 window.addEventListener('popstate',e=>{
   finishDrag(true);
   clearTimeoutsForWheels();clearTimeout(closeTimer);const old=state.modal;closing=false;
   if(old==='story'||e.state?.modal==='story'){storyGeneration++;storyBusy=false;storyQueue=[];}
-  const destination=e.state&&(!fixedScreen||e.state.screen===fixedScreen)
-    ? e.state
-    : {screen:startScreen,modal:null,search:false};
+  rememberBrandView();
+  const entry=(openBrand&&brandViews.get(e.state?.entryId))||e.state;
+  const destination=entry&&canVisit(entry.screen)?entry:{screen:startScreen,modal:null,search:false};
+  if(openBrand)entryId=destination.entryId??crypto.randomUUID();
   const restore=()=>{
+    const closingOverlay=openBrand&&old&&!destination.modal&&destination.screen===state.screen;
+    const panelPosition=state.promos;
     Object.assign(state,destination);
+    if(closingOverlay)state.promos=panelPosition;
     if(['order','cancel'].includes(state.modal)&&destination.orderId!==state.order?.number)state.modal=null;
     if(state.modal==='time')draft={...(state.time??{date:3,hour:18,minute:45})};
     if(old==='order'&&!state.modal&&state.order)state.order.details=false;
     render();
   };
-  if(destination.screen!==state.screen&&(destination.screen==='cart'||state.screen==='cart'))transitionPage(destination.screen,restore);
+  if(destination.screen!==state.screen&&(openBrand||destination.screen==='cart'||state.screen==='cart'))transitionPage(destination.screen,restore);
   else restore();
   if(old&&!state.modal||old==='cancel'&&state.modal==='order')restoreFocus();
   scheduleStatus();
@@ -273,9 +318,11 @@ function flyBrand(from,to,duration,reverse=false,done=()=>{}){
   return morphBrand(from,to,{host:motionHost,base:phone.getBoundingClientRect(),duration,onDone:done});
 }
 function navigate(to){
-  if(fixedScreen||(to===state.screen&&!state.search))return;
+  if(!canVisit(to)||(to===state.screen&&!state.search))return;
   if(to==='cart')state.cartOrigin=state.screen;
-  transitionPage(to,()=>route({screen:to,modal:null,search:false}));
+  const destination={screen:to,modal:null,search:false};
+  if(openBrand)Object.assign(destination,{category:'Хиты',query:'',promos:to==='catalog'?'expanded':'standard'});
+  transitionPage(to,()=>route(destination));
 }
 function transitionPage(to,update){
   const old=state.screen,oldPage=screen.firstElementChild;
@@ -283,7 +330,8 @@ function transitionPage(to,update){
   captureScroll(screen);
   // Source navigation resets the incoming screen after capturing the outgoing
   // one. Shared promotion keys must not restore a scrolled home feed in catalog.
-  state.promos='standard';for(const key of ['catalogue','promotions','stories'])scrollPositions.set(key,[0,0]);
+  if(!openBrand)state.promos='standard';
+  for(const key of ['catalogue','promotions','stories'])scrollPositions.set(key,[0,0]);
   oldPage.inert=true;pageHost.replaceChildren(oldPage);pageHost.style.zIndex='';
   update();const next=screen.firstElementChild;
   const brand=(old==='home'&&to==='catalog')||(old==='catalog'&&to==='home'),duration=old==='home'?380:320;
@@ -407,7 +455,13 @@ async function changeStory(direction){
   await Promise.all([animateFinite(old,[{opacity:1},{opacity:0}],{duration:180,easing:'ease-out'},()=>old.remove()),animateFinite($('.story-creative:not(.story-outgoing)',layer),[{opacity:0},{opacity:1}],{duration:180,easing:'ease-out'})]);
   if(storyGeneration!==generation)return;storyBusy=false;if(storyQueue.length)changeStory(storyQueue.shift());
 }
-phone.addEventListener('input',e=>{if(e.target.id!=='search')return;state.query=e.target.value;patch($('.product-grid',screen),grid());});
+phone.addEventListener('input',e=>{
+  if(e.target.id!=='search')return;
+  state.query=e.target.value;
+  const results=$('.product-grid',screen);
+  patch(results,grid());
+  if(openBrand)results.scrollTop=0;
+});
 phone.addEventListener('keydown',e=>{if(e.target.id==='search'&&e.key==='Enter')e.target.blur();});
 phone.addEventListener('click',e=>{
   const target=e.target.closest('[data-action]');if(!target||target.disabled||target.dataset.uiSuppress||target.closest('#motion-host'))return;
@@ -434,14 +488,27 @@ phone.addEventListener('click',e=>{
   else if(action==='promotion-standard')setPromotionPosition('standard');
   else if(action==='promo'||action==='story')openModal(action,Number(target.dataset.index));
   else if(action==='story-prev'||action==='story-next')changeStory(action==='story-next'?1:-1);
-  else if(action==='search-open'){if(inlineCatalog)scrollPositions.delete('catalog-search');route({search:true});$('#search',screen).focus({preventScroll:true});}
+  else if(action==='search-open'){
+    if(inlineCatalog||openBrand)scrollPositions.delete('catalog-search');
+    route(openBrand?{search:true,category:'Хиты',query:''}:{search:true});
+    $('#search',screen).focus({preventScroll:true});
+  }
   else if(action==='search-close')history.back();
   else if(action==='search-clear'){state.query='';render();$('#search',screen).focus({preventScroll:true});}
-  else if(action==='suggestion'){state.query=target.dataset.query==='Роллы с лососем'?'Ролл':target.dataset.query;render();$('#search',screen).focus({preventScroll:true});}
+  else if(action==='suggestion'){
+    const query=target.dataset.query;
+    state.query=!openBrand&&query==='Роллы с лососем'?'Ролл':query;
+    if(openBrand)state.category='Хиты';
+    render();
+    if(openBrand){
+      $('.product-grid',screen).scrollTop=0;
+      $('#search',screen).blur();
+    }else $('#search',screen).focus({preventScroll:true});
+  }
   else if(action==='category'){
     const feed=$('.catalog-feed',screen);
     const top=feed?Math.min(feed.scrollTop,$('.stories-strip',feed)?.offsetHeight??0):0;
-    state.category=target.dataset.category;state.query='';render();
+    state.category=target.dataset.category;if(!openBrand||!state.search)state.query='';render();
     (feed||$('.product-grid',screen)).scrollTop=top;
   }
   else if(action==='favourite'){const id=target.dataset.id;favourites.has(id)?favourites.delete(id):favourites.add(id);render();}
