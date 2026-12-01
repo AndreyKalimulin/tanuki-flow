@@ -2,6 +2,11 @@
   --cart-safe-area: 30px;
 }
 
+.navbar h1 .icon {
+  width: 24px;
+  height: 24px;
+}
+
 .catalog-page:not(.searching) .catalog-surface {
   top: calc(var(--status) + 48px);
 }
