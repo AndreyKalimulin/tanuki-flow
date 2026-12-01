@@ -7,6 +7,7 @@ const $ = (s, root=document) => root.querySelector(s);
 const screen=$('#screen'), overlay=$('#overlay'), phone=$('#phone');
 const fixedScreen=document.documentElement.dataset.screen;
 const startScreen=fixedScreen ?? 'home';
+const inlineCatalog=document.documentElement.dataset.layout==='inline-promos';
 const stories=fixedScreen
   ? (await import('./research-stories.js?v=2')).researchStories(DATA.promos)
   : DATA.promos;
@@ -37,7 +38,8 @@ function eta(mode=state.mode,time=state.time){return time?`${time.date===3?'':da
 function address(mode=state.mode){return mode==='delivery'?'Академика Лаврентьева, 11, кв. 77':'Тануки, Большой Златоустинский пер., 1, стр. 1';}
 function statusBar(){return `<div class="reference-status" aria-hidden="true"><b>${state.screen==='cart'?'9:41':'12:22'}</b><div>${state.modal==='story'?stories[state.promoIndex].statusIcons.map(src=>img(src)).join(''):img(homeAsset('63f10.svg'))+img(homeAsset('7d931.svg'))+img(homeAsset('0ba7b.svg'))}</div></div>`;}
 function segments(inCart=false){return `<div class="receiving ${inCart?'in-cart':''}">${btn('time','Выбрать время',img(homeAsset('2c942.svg'),'clock'),'clock-button')}<div class="segments">${['delivery','pickup'].map(mode=>btn('mode',mode==='delivery'?'Доставка':'С собой',`<span>${mode==='delivery'?'Доставка':'С собой'}</span><small>${mode==='pickup'&&state.mode!=='pickup'?'со скидкой 20%':eta(mode)}</small>`,state.mode===mode?'selected':'',`data-mode="${mode}" aria-pressed="${state.mode===mode}"`)).join('')}</div></div>`;}
-function promotionPanel(){if(state.screen==='cart')return '';return `<section class="promotion-panel ${state.screen} ${state.promos}" aria-label="Акции"><button class="handle" data-action="promotion-height" data-drag="promos" aria-label="${state.promos==='expanded'?'Свернуть акции':'Раскрыть акции'}"><span></span></button><div class="promotion-scroll" data-scroll="promotions"><div class="stories-strip" data-scroll="stories">${stories.map((p,i)=>btn('story',`Сторис: ${p.title}`,img(p.thumb,'story-thumb',p.title),'story-thumb-button',`data-index="${i}"`)).join('')}</div><div class="banners">${DATA.promos.map((p,i)=>btn('promo',`Акция: ${p.title}`,img(p.banner,'banner',p.title),'banner-button',`data-index="${i}"`)).join('')}</div></div></section>`;}
+function storyStrip(){return `<div class="stories-strip" data-scroll="stories">${stories.map((p,i)=>btn('story',`Сторис: ${p.title}`,img(p.thumb,'story-thumb',p.title),'story-thumb-button',`data-index="${i}"`)).join('')}</div>`;}
+function promotionPanel(){if(state.screen==='cart')return '';return `<section class="promotion-panel ${state.screen} ${state.promos}" aria-label="Акции"><button class="handle" data-action="promotion-height" data-drag="promos" aria-label="${state.promos==='expanded'?'Свернуть акции':'Раскрыть акции'}"><span></span></button><div class="promotion-scroll" data-scroll="promotions">${storyStrip()}<div class="banners">${DATA.promos.map((p,i)=>btn('promo',`Акция: ${p.title}`,img(p.banner,'banner',p.title),'banner-button',`data-index="${i}"`)).join('')}</div></div></section>`;}
 function cartButton(){
   const t=totals(state.cart,state.mode);
   if(!t.quantity)return '';
@@ -57,7 +59,7 @@ function quantityControl(p,kind='card'){const n=state.cart[p.id]||0;
     const goalCard=fixedScreen==='catalog'&&p.id==='california-roll';
     const priceTarget=goalCard?' id="california-add-price" data-pw-target="california-add-price"':'';
     const plusTarget=goalCard?' id="california-add-plus" data-pw-target="california-add-plus"':'';
-    return `<div class="quantity card ${n?'filled':'empty'}">${btn('quantity',`Убрать ${p.title}`,icon(n===1?'delete':'minus'),'quantity-minus',`data-key="minus" data-id="${p.id}" data-delta="-1" ${n?'':'disabled'}`)}${btn('quantity',n?`Цена ${p.title}`:`Добавить ${p.title}`,money(unitPrice(p,state.mode)),'quantity-price',`data-key="price" data-id="${p.id}" data-delta="1"${priceTarget} ${n?'disabled aria-hidden="true"':''}`)}<span class="quantity-count" data-key="count" aria-label="Количество ${esc(p.title)}">${n||''}</span>${btn('quantity',`Добавить ${p.title}`,icon('add'),'quantity-plus',`data-key="plus" data-id="${p.id}" data-delta="1"${plusTarget}`)}</div>`;
+    return `<div class="quantity card ${n?'filled':'empty'}">${btn('quantity',`Убрать ${p.title}`,icon(n===1&&!inlineCatalog?'delete':'minus'),'quantity-minus',`data-key="minus" data-id="${p.id}" data-delta="-1" ${n?'':'disabled'}`)}${btn('quantity',n?`Цена ${p.title}`:`Добавить ${p.title}`,money(unitPrice(p,state.mode)),'quantity-price',`data-key="price" data-id="${p.id}" data-delta="1"${priceTarget} ${n?'disabled aria-hidden="true"':''}`)}<span class="quantity-count" data-key="count" aria-label="Количество ${esc(p.title)}">${n||''}</span>${btn('quantity',`Добавить ${p.title}`,icon('add'),'quantity-plus',`data-key="plus" data-id="${p.id}" data-delta="1"${plusTarget}`)}</div>`;
   }
   return n?`<div class="quantity ${kind}">${btn('quantity',`Убрать ${p.title}`,icon(n===1&&kind==='card'?'delete':'minus'),'quantity-minus',`data-id="${p.id}" data-delta="-1"`)}<span aria-label="Количество ${esc(p.title)}">${n}</span>${btn('quantity',`Добавить ${p.title}`,icon('add'),'quantity-plus',`data-id="${p.id}" data-delta="1"`)}</div>`:btn('quantity',`Добавить ${p.title}`,`${money(unitPrice(p,state.mode))}${icon('add')}`,'add-price',`data-id="${p.id}" data-delta="1"`);}
 function productCard(p,slot){return `<article class="product-card ${(state.cart[p.id]||0)?'has-quantity':''}" data-product="${p.id}" data-key="${p.id}:${slot}"><div class="product-photo">${img(p.image,'product-image',p.title)}${p.hit?'<b class="hit">Хит</b>':''}</div><div class="product-content"><div class="product-name"><span>${esc(p.title)}</span>${btn('favourite',`Избранное: ${p.title}`,icon(favourites.has(p.id)?'favouriteOn':'favouriteOff'),'favourite',`data-id="${p.id}" aria-pressed="${favourites.has(p.id)}"`)}</div>${p.rating?`<div class="rating"><b>${String(p.rating).replace('.',',')}</b><div class="stars">${p.stars.map(s=>img(s)).join('')}</div><span>${p.reviews}</span></div>`:'<div class="rating"></div>'}</div>${quantityControl(p)}</article>`;}
@@ -71,13 +73,38 @@ function filteredIds(){
     return product.categories.includes(state.category);
   });
 }
-function grid(){const ids=filteredIds();return ids.length?ids.map((id,i)=>productCard(DATA.products[id],i)).join(''):'<p class="empty-search">Ничего не нашлось</p>';}
+function birthdayTile(){
+  const index=DATA.promos.findIndex(p=>p.id==='birthday');
+  return btn('promo',`Акция: ${DATA.promos[index].title}`,img('assets/catalogue/birthday-tile.webp','','Скидка 20% именинникам'),
+    'birthday-tile',`data-index="${index}" data-pw-target="birthday-promo"`);
+}
+function grid(){
+  const showTile=inlineCatalog&&!state.search&&state.category==='Хиты';
+  const products=filteredIds().filter(id=>!showTile||id!=='mussels-chizu');
+  const cards=products.map((id,i)=>productCard(DATA.products[id],i));
+  if(showTile)cards.splice(3,0,birthdayTile());
+  return cards.join('')||'<p class="empty-search">Ничего не нашлось</p>';
+}
 function catalogBackButton(){
   const action=state.search?'search-close':state.promos==='expanded'?'promotion-standard':'home';
-  if(fixedScreen&&action==='home')return '';
+  if(fixedScreen&&action==='home')return inlineCatalog?`<span class="nav-left" aria-hidden="true">${icon('back')}</span>`:'';
   return btn(action,'Назад',icon(state.search?'searchBack':'back'),'nav-left');
 }
-function catalog(){return `<div class="page catalog-page ${state.search?'searching':''}">${statusBar()}<header class="navbar">${catalogBackButton()}${state.search?`<div class="search-field">${icon('searchLogo')}<input id="search" type="search" inputmode="search" enterkeyhint="search" placeholder="" value="${esc(state.query)}" aria-label="Поиск по меню" autocomplete="off">${btn('search-close','Закрыть поиск',icon('closeSearch'),'search-clear')}</div>`:cartButton()||icon('logo','center-logo')}<div class="nav-right">${state.search?'':'<span class="icon-button">'+icon('message')+'</span>'+btn('search-open','Поиск',icon('search'),'icon-button')}</div></header><div class="suggestions ${state.search?'shown':''}">${DATA.suggestions.map(s=>btn('suggestion',s,s,'suggestion',`data-query="${esc(s)}"`)).join('')}</div><section class="catalog-surface"><div class="categories">${btn('category','Избранное',icon('categoryFavourite'),'category-favourites',`data-category="Избранное"`)}<div class="category-scroll" data-scroll="categories">${DATA.categories.map(c=>btn('category',c,c,state.category===c?'category selected':'category',`data-category="${c}" aria-pressed="${state.category===c}"`)).join('')}</div></div><div class="product-grid" data-scroll="catalogue">${grid()}</div></section>${promotionPanel()}</div>`;}
+function catalogCategories(){return `<div class="categories">${btn('category','Избранное',icon('categoryFavourite'),'category-favourites',`data-category="Избранное"`)}<div class="category-scroll" data-scroll="categories">${DATA.categories.map(c=>btn('category',c,c,state.category===c?'category selected':'category',`data-category="${c}" aria-pressed="${state.category===c}"`)).join('')}</div></div>`;}
+function catalogFooter(){
+  const {food,quantity}=totals(state.cart,state.mode);
+  if(!quantity)return '';
+  const label=`В корзину, ${money(food)}`;
+  return `<footer class="brand-cart-footer">${btn('cart',label,`<span>В корзину</span><span>${money(food)}</span>`,
+    'brand-cart-button','data-pw-target="brand-cart"')}</footer>`;
+}
+function catalog(){
+  const header=`<header class="navbar">${catalogBackButton()}${state.search?`<div class="search-field">${icon('searchLogo')}<input id="search" type="search" inputmode="search" enterkeyhint="search" placeholder="" value="${esc(state.query)}" aria-label="Поиск по меню" autocomplete="off">${btn('search-close','Закрыть поиск',icon('closeSearch'),'search-clear')}</div>`:(!inlineCatalog&&cartButton())||icon('logo','center-logo')}<div class="nav-right">${state.search?'':'<span class="icon-button">'+icon('message')+'</span>'+btn('search-open','Поиск',icon('search'),'icon-button')}</div></header><div class="suggestions ${state.search?'shown':''}">${DATA.suggestions.map(s=>btn('suggestion',s,s,'suggestion',`data-query="${esc(s)}"`)).join('')}</div>`;
+  const content=inlineCatalog
+    ? `<section class="catalog-surface"><div class="catalog-feed" data-scroll="${state.search?'catalog-search':'catalogue'}">${state.search?'':storyStrip()}${catalogCategories()}<div class="product-grid">${grid()}</div></div></section>${catalogFooter()}`
+    : `<section class="catalog-surface">${catalogCategories()}<div class="product-grid" data-scroll="catalogue">${grid()}</div></section>${promotionPanel()}`;
+  return `<div class="page catalog-page ${state.search?'searching':''}">${statusBar()}${header}${content}</div>`;
+}
 function cartRows(){return Object.entries(state.cart).map(([id,n])=>{const p=DATA.products[id];return `<article class="cart-row" data-product="${id}">${img(p.image,'cart-photo',p.title)}<div class="cart-product"><span>${esc(p.title)}</span><div class="cart-price">${priceMarkup(p)}</div></div>${quantityControl(p,'cart')}</article>`;}).join('');}
 function condiments(){return `<div class="condiments"><div><b>С заказом</b><small>Бесплатно</small></div><div class="condiment-pictures">${['condiment-wasabi','condiment-soy-sauce','condiment-ginger'].map(key=>ci(key)).join('')}<span>${ci('icon-lchopsticks')}</span></div>${ci('icon-mchevron-right')}</div>`;}
 function cart(){const t=totals(state.cart,state.mode);return `<div class="page cart-page">${statusBar()}<header class="navbar">${btn('cart-back',state.cartOrigin==='home'?'Назад на главную':'Назад в меню',icon('back'),'nav-left')}<h1>${ci('logo-tanuki')}Корзина</h1>${btn('clear-cart','Очистить корзину',ci('icon-sdelete'),'nav-right icon-button')}</header><div class="cart-scroll" data-scroll="cart"><section class="cart-section receiving-section">${segments(true)}<div class="cart-address ${state.time?'scheduled':''}">${state.time?ci('icon-shome'): ''}<span>${address()}</span>${ci('icon-mchevron-right')}</div></section>${t.quantity?`<section class="cart-section items-section">${cartRows()}${condiments()}</section><section class="cart-section totals-section ${state.totalExpanded?'expanded':''}"><div class="option-row">${ci('icon-sgift')}<span>Скидки и промокоды</span>${ci('icon-schevron-right-')}</div><div class="option-row payment"><span class="pay-wordmark">${ci('icon-3808f')}${ci('text-edeb1')}</span><span>Яндекс Пэй</span>${ci('icon-schevron-right-')}</div>${btn('total-expand','Расшифровка суммы',`<b>Итого</b><b>${money(t.total)} ${ci('icon-chevron-down')}</b>`,'total-heading',`aria-expanded="${state.totalExpanded}"`)}<div class="total-breakdown ${state.totalExpanded?'expanded':''}" aria-hidden="${!state.totalExpanded}"><div><span>Стоимость заказа</span><span>${t.discount?`<s>${money(t.original)}</s> `:''}${money(t.food)}</span></div><div><span>Бонусы</span><span class="bonus">+${fmt(t.bonus)} ${ci('loyalty-heart')}</span></div><div><span>Доставка</span><span>${money(t.delivery)}</span></div></div></section><section class="recommendations"><h2>Добавим к заказу?</h2><div class="recommendation-scroll" data-scroll="recommendations">${DATA.recommendations.map(id=>{const p=DATA.products[id];return `<article class="recommendation">${img(p.image,'recommendation-photo',p.title)}<span>${esc(p.title)}</span>${quantityControl(p,'recommendation-stepper')}</article>`;}).join('')}</div></section>`:'<section class="cart-section empty-cart"><h2>В корзине пока пусто</h2>'+btn('catalog','Перейти в меню','Перейти в меню','primary')+'</section>'}</div>${t.quantity?`<footer class="pay-footer">${btn('pay','Оплатить',`<span>Оплатить</span><b>${money(t.total)}</b>`,'primary pay-button')}</footer>`:''}</div>`;}
@@ -134,6 +161,7 @@ function render({onlyOverlay=false}={}){
     if(pageChanged){screen.innerHTML=pageHtml();restoreScroll(screen);}
     else patch(screen,pageHtml());
     if(searchChanged&&!pageChanged){
+      if(inlineCatalog)restoreScroll(screen);
       const field=$('.search-field',screen);
       if(field)animateFinite(field,[{opacity:0,transform:'translateX(12px)'},{opacity:1,transform:'translateX(0)'}],{duration:320});
     }
@@ -403,11 +431,16 @@ phone.addEventListener('click',e=>{
   else if(action==='promotion-standard')setPromotionPosition('standard');
   else if(action==='promo'||action==='story')openModal(action,Number(target.dataset.index));
   else if(action==='story-prev'||action==='story-next')changeStory(action==='story-next'?1:-1);
-  else if(action==='search-open'){route({search:true});$('#search',screen).focus({preventScroll:true});}
+  else if(action==='search-open'){if(inlineCatalog)scrollPositions.delete('catalog-search');route({search:true});$('#search',screen).focus({preventScroll:true});}
   else if(action==='search-close')history.back();
   else if(action==='search-clear'){state.query='';render();$('#search',screen).focus({preventScroll:true});}
   else if(action==='suggestion'){state.query=target.dataset.query==='Роллы с лососем'?'Ролл':target.dataset.query;render();$('#search',screen).focus({preventScroll:true});}
-  else if(action==='category'){state.category=target.dataset.category;state.query='';scrollPositions.set('catalogue',[0,0]);render();$('.product-grid',screen).scrollTop=0;}
+  else if(action==='category'){
+    const feed=$('.catalog-feed',screen);
+    const top=feed?Math.min(feed.scrollTop,$('.categories',feed).offsetTop):0;
+    state.category=target.dataset.category;state.query='';render();
+    (feed||$('.product-grid',screen)).scrollTop=top;
+  }
   else if(action==='favourite'){const id=target.dataset.id;favourites.has(id)?favourites.delete(id):favourites.add(id);render();}
   else if(action==='clear-cart'){state.cart={};render();}
   else if(action==='total-expand'){state.totalExpanded=!state.totalExpanded;render();}
