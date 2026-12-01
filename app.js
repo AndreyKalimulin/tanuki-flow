@@ -437,7 +437,7 @@ phone.addEventListener('click',e=>{
   else if(action==='suggestion'){state.query=target.dataset.query==='Роллы с лососем'?'Ролл':target.dataset.query;render();$('#search',screen).focus({preventScroll:true});}
   else if(action==='category'){
     const feed=$('.catalog-feed',screen);
-    const top=feed?Math.min(feed.scrollTop,$('.categories',feed).offsetTop):0;
+    const top=feed?Math.min(feed.scrollTop,$('.stories-strip',feed)?.offsetHeight??0):0;
     state.category=target.dataset.category;state.query='';render();
     (feed||$('.product-grid',screen)).scrollTop=top;
   }
