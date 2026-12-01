@@ -7,6 +7,9 @@ const $ = (s, root=document) => root.querySelector(s);
 const screen=$('#screen'), overlay=$('#overlay'), phone=$('#phone');
 const fixedScreen=document.documentElement.dataset.screen;
 const startScreen=fixedScreen ?? 'home';
+const stories=fixedScreen
+  ? (await import('./research-stories.js')).researchStories(DATA.promos)
+  : DATA.promos;
 const state={screen:startScreen,cartOrigin:'catalog',modal:null,mode:'delivery',cart:{},time:null,category:'Хиты',query:'',search:false,promos:'standard',totalExpanded:false,order:null,promoIndex:0};
 const favourites=new Set(Object.values(DATA.products).filter(p=>p.favourite).map(p=>p.id));
 // Status icons are needed on the first animated frame, before a cold request could finish.
@@ -32,9 +35,9 @@ const btn=(action,label,content,cls='',extra='')=>`<button type="button" data-ac
 const clock=t=>`${String(t?.hour??18).padStart(2,'0')}:${String(t?.minute??45).padStart(2,'0')}`;
 function eta(mode=state.mode,time=state.time){return time?`${time.date===3?'':dates[time.date]+', '}${mode==='delivery'?'доставим к':'забрать в'} ${clock(time)}`:mode==='delivery'?'доставим к 18:45':'через 30 минут';}
 function address(mode=state.mode){return mode==='delivery'?'Академика Лаврентьева, 11, кв. 77':'Тануки, Большой Златоустинский пер., 1, стр. 1';}
-function statusBar(){return `<div class="reference-status" aria-hidden="true"><b>${state.screen==='cart'?'9:41':'12:22'}</b><div>${state.modal==='story'?DATA.promos[state.promoIndex].statusIcons.map(src=>img(src)).join(''):img(homeAsset('63f10.svg'))+img(homeAsset('7d931.svg'))+img(homeAsset('0ba7b.svg'))}</div></div>`;}
+function statusBar(){return `<div class="reference-status" aria-hidden="true"><b>${state.screen==='cart'?'9:41':'12:22'}</b><div>${state.modal==='story'?stories[state.promoIndex].statusIcons.map(src=>img(src)).join(''):img(homeAsset('63f10.svg'))+img(homeAsset('7d931.svg'))+img(homeAsset('0ba7b.svg'))}</div></div>`;}
 function segments(inCart=false){return `<div class="receiving ${inCart?'in-cart':''}">${btn('time','Выбрать время',img(homeAsset('2c942.svg'),'clock'),'clock-button')}<div class="segments">${['delivery','pickup'].map(mode=>btn('mode',mode==='delivery'?'Доставка':'С собой',`<span>${mode==='delivery'?'Доставка':'С собой'}</span><small>${mode==='pickup'&&state.mode!=='pickup'?'со скидкой 20%':eta(mode)}</small>`,state.mode===mode?'selected':'',`data-mode="${mode}" aria-pressed="${state.mode===mode}"`)).join('')}</div></div>`;}
-function promotionPanel(){if(state.screen==='cart')return '';return `<section class="promotion-panel ${state.screen} ${state.promos}" aria-label="Акции"><button class="handle" data-action="promotion-height" data-drag="promos" aria-label="${state.promos==='expanded'?'Свернуть акции':'Раскрыть акции'}"><span></span></button><div class="promotion-scroll" data-scroll="promotions"><div class="stories-strip" data-scroll="stories">${DATA.promos.map((p,i)=>btn('story',`Сторис: ${p.title}`,img(p.thumb,'story-thumb',p.title),'story-thumb-button',`data-index="${i}"`)).join('')}</div><div class="banners">${DATA.promos.map((p,i)=>btn('promo',`Акция: ${p.title}`,img(p.banner,'banner',p.title),'banner-button',`data-index="${i}"`)).join('')}</div></div></section>`;}
+function promotionPanel(){if(state.screen==='cart')return '';return `<section class="promotion-panel ${state.screen} ${state.promos}" aria-label="Акции"><button class="handle" data-action="promotion-height" data-drag="promos" aria-label="${state.promos==='expanded'?'Свернуть акции':'Раскрыть акции'}"><span></span></button><div class="promotion-scroll" data-scroll="promotions"><div class="stories-strip" data-scroll="stories">${stories.map((p,i)=>btn('story',`Сторис: ${p.title}`,img(p.thumb,'story-thumb',p.title),'story-thumb-button',`data-index="${i}"`)).join('')}</div><div class="banners">${DATA.promos.map((p,i)=>btn('promo',`Акция: ${p.title}`,img(p.banner,'banner',p.title),'banner-button',`data-index="${i}"`)).join('')}</div></div></section>`;}
 function cartButton(){
   const t=totals(state.cart,state.mode);
   if(!t.quantity)return '';
@@ -87,7 +90,7 @@ function storyAction(action){
   const bounds=`style="top:${action.top}%;height:${action.height}%"`;
   return `<div class="story-action-area"><div class="story-action-frame">${btn('promo-action',action.label,'','story-action',bounds)}</div></div>`;
 }
-function storyModal(){const p=DATA.promos[state.promoIndex];return `<section class="story-view" role="dialog" aria-modal="true" aria-label="Сторис: ${esc(p.title)}">${statusBar()}${img(p.story,'story-creative',p.title)}${storyAction(p.storyAction)}${btn('modal-close','Закрыть сторис',img(p.storyClose,'icon'),'story-close')}${btn('story-prev','Предыдущая сторис','','story-zone previous')}${btn('story-next','Следующая сторис','','story-zone next')}</section>`;}
+function storyModal(){const p=stories[state.promoIndex];return `<section class="story-view" role="dialog" aria-modal="true" aria-label="Сторис: ${esc(p.title)}">${statusBar()}${img(p.story,'story-creative',p.alt??p.title)}${storyAction(p.storyAction)}${btn('modal-close','Закрыть сторис',img(p.storyClose,'icon'),'story-close')}${btn('story-prev','Предыдущая сторис','','story-zone previous')}${btn('story-next','Следующая сторис','','story-zone next')}</section>`;}
 function cancelModal(){const status=state.order.status,pickup=state.order.mode==='pickup',title=status==='accepted'?'Точно отменяем заказ?':status==='cooking'?'Заказ уже готовят':pickup?'Заказ готов к выдаче':'Заказ уже в пути';return `<div class="cancel-layer"><button class="backdrop" data-action="cancel-close" aria-label="Закрыть отмену заказа"></button><section class="modal-sheet cancel-sheet" role="dialog" aria-modal="true" aria-label="${title}"><button class="outside-handle" data-action="cancel-close" data-drag="cancel" aria-label="Закрыть отмену заказа"><span></span></button><div class="cancel-content"><h2>${title}</h2><h3 class="${status==='accepted'?'green':'red'}">${status==='accepted'?'Бесплатная отмена':status==='cooking'&&!pickup?'Вернем только стоимость доставки':'При отмене деньги не вернутся'}</h3><p>${status==='accepted'?'Ресторан еще не начал готовить, поэтому вернем всю сумму. Если заказ был оплачен, деньги придут в течение 10 дней':status==='cooking'?(pickup?'Повара уже начали готовить ваш заказ.':'Повара уже начали готовить, сможем вернуть только стоимость доставки.'):(pickup?'Заказ готов и ожидает вас в ресторане.':'Курьер скоро будет у вас.')}</p>${status!=='accepted'?'<p>Если есть вопросы по заказу, напишите нам — мы с радостью поможем</p>':''}</div><footer class="cancel-buttons">${btn('cancel-confirm','Да, отменить','Да, отменить','secondary')}${btn('cancel-close','Не отменять','Не отменять','primary')}</footer></section></div>`;}
 
 function captureScroll(root){root.querySelectorAll('[data-scroll]').forEach(el=>scrollPositions.set(el.dataset.scroll,[el.scrollTop,el.scrollLeft]));}
@@ -363,7 +366,7 @@ async function changeStory(direction){
   if(state.modal!=='story'||closing)return;
   if(storyBusy){storyQueue.push(direction);return;}storyBusy=true;const generation=storyGeneration;
   const creative=$('.story-creative',overlay),old=creative.cloneNode();old.classList.add('story-outgoing');
-  state.promoIndex=(state.promoIndex+direction+DATA.promos.length)%DATA.promos.length;history.replaceState(view(),'');render({onlyOverlay:true});
+  state.promoIndex=(state.promoIndex+direction+stories.length)%stories.length;history.replaceState(view(),'');render({onlyOverlay:true});
   const layer=$('.story-view',overlay);layer.append(old);
   await Promise.all([animateFinite(old,[{opacity:1},{opacity:0}],{duration:180,easing:'ease-out'},()=>old.remove()),animateFinite($('.story-creative:not(.story-outgoing)',layer),[{opacity:0},{opacity:1}],{duration:180,easing:'ease-out'})]);
   if(storyGeneration!==generation)return;storyBusy=false;if(storyQueue.length)changeStory(storyQueue.shift());
