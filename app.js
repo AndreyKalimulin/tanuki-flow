@@ -7,11 +7,12 @@ const $ = (s, root=document) => root.querySelector(s);
 const screen=$('#screen'), overlay=$('#overlay'), phone=$('#phone');
 const fixedScreen=document.documentElement.dataset.screen;
 const startScreen=fixedScreen ?? 'home';
+const initialPromos=document.documentElement.hasAttribute('data-promos-open')?'expanded':'standard';
 const inlineCatalog=document.documentElement.dataset.layout==='inline-promos';
 const stories=fixedScreen
   ? (await import('./research-stories.js?v=2')).researchStories(DATA.promos)
   : DATA.promos;
-const state={screen:startScreen,cartOrigin:'catalog',modal:null,mode:'delivery',cart:{},time:null,category:'Хиты',query:'',search:false,promos:'standard',totalExpanded:false,order:null,promoIndex:0};
+const state={screen:startScreen,cartOrigin:'catalog',modal:null,mode:'delivery',cart:{},time:null,category:'Хиты',query:'',search:false,promos:initialPromos,totalExpanded:false,order:null,promoIndex:0};
 const favourites=new Set(Object.values(DATA.products).filter(p=>p.favourite).map(p=>p.id));
 // Status icons are needed on the first animated frame, before a cold request could finish.
 for(const [name,src] of Object.entries(DATA.icons))if(name.startsWith('status-')){const preload=new Image();preload.src=src;}
