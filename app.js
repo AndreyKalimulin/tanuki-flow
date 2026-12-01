@@ -80,9 +80,8 @@ function birthdayTile(){
 }
 function grid(){
   const showTile=inlineCatalog&&!state.search&&state.category==='Хиты';
-  const products=filteredIds().filter(id=>!showTile||id!=='mussels-chizu');
-  const cards=products.map((id,i)=>productCard(DATA.products[id],i));
-  if(showTile)cards.splice(3,0,birthdayTile());
+  const cards=filteredIds().map((id,i)=>
+    showTile&&id==='mussels-chizu'?birthdayTile():productCard(DATA.products[id],i));
   return cards.join('')||'<p class="empty-search">Ничего не нашлось</p>';
 }
 function catalogBackButton(){
