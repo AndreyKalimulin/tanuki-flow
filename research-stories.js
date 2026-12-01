@@ -1,9 +1,10 @@
 // The two single-screen prototypes have their own editorial selection.
 export function researchStories(promos) {
-  const { storyClose, statusIcons } = promos[0];
+  const { statusIcons } = promos[0];
   function menuStory(id, title, alt) {
     return {
-      id, title, alt, storyClose, statusIcons,
+      id, title, alt, statusIcons,
+      storyClose: 'assets/stories/story-close.svg',
       thumb: `assets/stories/${id}-thumb.webp`,
       story: `assets/stories/${id}.webp`,
       storyAction: { label: 'Заказать', top: 81.8, height: 7.2 }

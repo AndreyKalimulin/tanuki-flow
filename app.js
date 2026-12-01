@@ -8,7 +8,7 @@ const screen=$('#screen'), overlay=$('#overlay'), phone=$('#phone');
 const fixedScreen=document.documentElement.dataset.screen;
 const startScreen=fixedScreen ?? 'home';
 const stories=fixedScreen
-  ? (await import('./research-stories.js')).researchStories(DATA.promos)
+  ? (await import('./research-stories.js?v=2')).researchStories(DATA.promos)
   : DATA.promos;
 const state={screen:startScreen,cartOrigin:'catalog',modal:null,mode:'delivery',cart:{},time:null,category:'Хиты',query:'',search:false,promos:'standard',totalExpanded:false,order:null,promoIndex:0};
 const favourites=new Set(Object.values(DATA.products).filter(p=>p.favourite).map(p=>p.id));
