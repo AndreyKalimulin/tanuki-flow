@@ -105,7 +105,7 @@ function grid(){
   return cards.join('')||'<p class="empty-search">Ничего не нашлось</p>';
 }
 function catalogBackButton(){
-  if(openBrand)return btn('home','На главную',icon(state.search?'searchBack':'back'),'nav-left');
+  if(openBrand&&!state.search)return btn('home','На главную',icon('back'),'nav-left');
   const action=state.search?'search-close':state.promos==='expanded'?'promotion-standard':'home';
   if(fixedScreen&&action==='home')return inlineCatalog?`<span class="nav-left" aria-hidden="true">${icon('back')}</span>`:'';
   return btn(action,'Назад',icon(state.search?'searchBack':'back'),'nav-left');
@@ -257,6 +257,8 @@ function view(){
 }
 function route(values,replace=false){
   if(openBrand&&!replace){
+    // Returning from search or home should reveal the menu, even after the expanded start.
+    if(state.screen==='catalog'&&state.promos==='expanded'&&(values.search||values.screen==='home'))state.promos='standard';
     rememberBrandView();
     entryId=crypto.randomUUID();
   }
@@ -321,7 +323,7 @@ function navigate(to){
   if(!canVisit(to)||(to===state.screen&&!state.search))return;
   if(to==='cart')state.cartOrigin=state.screen;
   const destination={screen:to,modal:null,search:false};
-  if(openBrand)Object.assign(destination,{category:'Хиты',query:'',promos:to==='catalog'?'expanded':'standard'});
+  if(openBrand)Object.assign(destination,{category:'Хиты',query:'',promos:'standard'});
   transitionPage(to,()=>route(destination));
 }
 function transitionPage(to,update){
