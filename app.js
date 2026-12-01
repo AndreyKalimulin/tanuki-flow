@@ -98,7 +98,10 @@ function catalogFooter(){
     'brand-cart-button','data-pw-target="brand-cart"')}</footer>`;
 }
 function catalog(){
-  const header=`<header class="navbar">${catalogBackButton()}${state.search?`<div class="search-field">${icon('searchLogo')}<input id="search" type="search" inputmode="search" enterkeyhint="search" placeholder="" value="${esc(state.query)}" aria-label="Поиск по меню" autocomplete="off">${btn('search-close','Закрыть поиск',icon('closeSearch'),'search-clear')}</div>`:(!inlineCatalog&&cartButton())||icon('logo','center-logo')}<div class="nav-right">${state.search?'':'<span class="icon-button">'+icon('message')+'</span>'+btn('search-open','Поиск',icon('search'),'icon-button')}</div></header><div class="suggestions ${state.search?'shown':''}">${DATA.suggestions.map(s=>btn('suggestion',s,s,'suggestion',`data-query="${esc(s)}"`)).join('')}</div>`;
+  const title=inlineCatalog
+    ? `<h1>${ci('logo-tanuki')}Тануки</h1>`
+    : cartButton()||icon('logo','center-logo');
+  const header=`<header class="navbar">${catalogBackButton()}${state.search?`<div class="search-field">${icon('searchLogo')}<input id="search" type="search" inputmode="search" enterkeyhint="search" placeholder="" value="${esc(state.query)}" aria-label="Поиск по меню" autocomplete="off">${btn('search-close','Закрыть поиск',icon('closeSearch'),'search-clear')}</div>`:title}<div class="nav-right">${state.search?'':'<span class="icon-button">'+icon('message')+'</span>'+btn('search-open','Поиск',icon('search'),'icon-button')}</div></header><div class="suggestions ${state.search?'shown':''}">${DATA.suggestions.map(s=>btn('suggestion',s,s,'suggestion',`data-query="${esc(s)}"`)).join('')}</div>`;
   const content=inlineCatalog
     ? `<section class="catalog-surface"><div class="catalog-feed" data-scroll="${state.search?'catalog-search':'catalogue'}">${state.search?'':storyStrip()}${catalogCategories()}<div class="product-grid">${grid()}</div></div></section>${catalogFooter()}`
     : `<section class="catalog-surface">${catalogCategories()}<div class="product-grid" data-scroll="catalogue">${grid()}</div></section>${promotionPanel()}`;
